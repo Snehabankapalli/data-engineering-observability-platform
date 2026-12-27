@@ -21,14 +21,16 @@ def client():
 
     def override_get_db():
         db = MagicMock()
-        db.query.return_value.filter.return_value.count.return_value = 0
-        db.query.return_value.distinct.return_value.count.return_value = 0
-        db.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = []
+        query = db.query.return_value
+        for method in ("filter", "order_by", "limit"):
+            getattr(query, method).return_value = query
+        query.scalar.return_value = 0
+        query.all.return_value = []
         yield db
 
     app.dependency_overrides[get_db] = override_get_db
 
-    with TestClient(app) as c:
+    with patch("app.main.create_tables"), TestClient(app) as c:
         yield c
 
 
@@ -70,15 +72,13 @@ def test_get_anomalies_empty(client):
     response = client.get("/api/anomalies")
     assert response.status_code == 200
     data = response.json()
-    assert "total" in data
-    assert "anomalies" in data
-    assert isinstance(data["anomalies"], list)
+    assert data == []
 
 
 def test_resolve_anomaly_not_found(client):
     """Resolving non-existent anomaly returns 404."""
     with patch("app.api.routes.AlertService") as mock_svc:
-        mock_svc.return_value.resolve_anomaly.return_value = None
+        mock_svc.return_value.resolve_anomaly = AsyncMock(side_effect=ValueError("missing"))
         response = client.post("/api/anomalies/nonexistent-id/resolve")
     assert response.status_code == 404
 
@@ -88,9 +88,7 @@ def test_get_insights_empty(client):
     response = client.get("/api/insights")
     assert response.status_code == 200
     data = response.json()
-    assert "total" in data
-    assert "insights" in data
-    assert isinstance(data["insights"], list)
+    assert data == []
 
 
 def test_get_metrics_prometheus_format(client):
@@ -108,7 +106,7 @@ def test_analyze_query_missing_payload(client):
         }
         response = client.post("/api/snowflake/analyze-query", json={})
     # Should not 500 — should handle empty payload
-    assert response.status_code in (200, 422, 500)
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -121,9 +119,20 @@ async def test_dbt_runs_service_error():
 
     app.dependency_overrides[get_db] = override_db
 
-    with TestClient(app) as c:
+    with patch("app.main.create_tables"), TestClient(app) as c:
         with patch("app.api.routes.DbtCloudService") as mock_dbt:
             mock_dbt.return_value.get_runs = AsyncMock(side_effect=Exception("dbt unavailable"))
             response = c.get("/api/dbt/runs")
         # 502 = upstream service error
         assert response.status_code == 502
+
+
+def test_snowflake_aliases_match_browser_fields():
+    from app.services.snowflake_service import SnowflakeService
+
+    service = SnowflakeService("account", "user", "password", "database", "warehouse", "role")
+    with patch.object(service, "_get_connection") as connect:
+        cursor = connect.return_value.cursor.return_value
+        cursor.fetchall.return_value = [{"TOTAL_ELAPSED_TIME": 125, "QUERY_TEXT": "select 1"}]
+        assert service._execute("select 1") == [{"total_elapsed_time": 125, "query_text": "select 1"}]
+        connect.return_value.close.assert_called_once()
