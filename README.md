@@ -1,53 +1,29 @@
 # Data Engineering Observability Platform
 
-<div align="center">
+When a report arrives late, I check the job history and warehouse activity together. I built this prototype to put dbt run failures, Snowflake query duration and table freshness in one place.
 
-**Production-grade monitoring for dbt + Snowflake with Claude AI co-pilot**
+## Reproduce the checks
 
-[![CI/CD](https://github.com/Snehabankapalli/data-engineering-observability-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Snehabankapalli/data-engineering-observability-platform/actions)
-[![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)](#)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.109-009688?logo=fastapi&logoColor=white)](#)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](#)
-[![Claude API](https://img.shields.io/badge/Claude_API-claude--sonnet--4--6-6B48FF)](#)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+In a Python 3.11 virtual environment from the repository root:
 
-[Architecture](.github/ARCHITECTURE.md) • [Setup](docs/SETUP.md) • [API Reference](docs/API.md) • [Contributing](.github/CONTRIBUTING.md)
+~~~sh
+cd backend
+python -m pip install -r requirements.txt
+python -m pytest tests -q
+cd ../frontend
+npm ci
+npm run build
+~~~
 
-</div>
+The [API tests](backend/tests/test_api.py) use synthetic settings and mock database startup and external services. The build compiles the React dashboard. Neither step measures live incident response or validates production credentials.
 
----
+## Where to look
 
-## What It Does
+- [API routes](backend/app/api/routes.py) separate local dashboard queries from calls to cloud services.
+- [The browser client](frontend/src/lib/api.js) connects the dashboard to those routes.
+- [Snowflake diagnostics](backend/app/services/snowflake_service.py) read account usage. Check ingestion lag before treating a missing query as evidence that a job never ran.
 
-Data teams spend 10-15% of their time firefighting pipeline failures instead of building. This platform changes that.
-
-Built on the **three pillars of observability** for data pipelines:
-
-| Pillar | What it covers |
-|--------|---------------|
-| **Metrics** | Pipeline latency, Snowflake warehouse credits, query duration p50/p95, success rates, cost per warehouse/day |
-| **Logs** | dbt test failures, run errors, Snowflake slow query history, anomaly event audit trail |
-| **Traces** | Data freshness tracking (table last-updated), schema drift detection, upstream dependency lineage |
-
-**Plus AI-powered action layer:**
-- **Claude AI co-pilot** — instant root cause analysis and SQL optimization for any failure or slow query
-- **Anomaly detection** — null spikes, volume drops, schema drift, freshness SLA breaches, all automated
-- **Slack alerting** — P1/P2 anomalies push to Slack with diagnosis and recommended fix
-- **One-click remediation** — resolve, annotate, and track anomalies from a single dashboard
-
----
-
-## Results
-
-| Metric | Impact |
-|--------|--------|
-| Mean time to detection | Hours → Seconds |
-| Pipeline firefighting time | -60% on-call interruptions |
-| Snowflake cost visibility | Per-warehouse daily breakdown |
-| SQL optimization | Claude identifies 40-80% query improvements |
-| Test coverage | Auto-generates dbt tests from schema |
-
----
+For live integration work, use sandbox accounts and review [the setup guide](docs/SETUP.md) and [configuration template](backend/.env.example). Query analysis can send SQL to an external provider. Use synthetic examples and review every suggestion before applying it.
 
 ## Architecture
 
@@ -81,84 +57,11 @@ Snowflake (queries/costs) ─┼──► FastAPI Backend ──► PostgreSQL
 
 ---
 
-## Quick Start
-
-```bash
-git clone https://github.com/Snehabankapalli/data-engineering-observability-platform
-cd data-engineering-observability-platform
-
-# Configure credentials
-cp backend/.env.example backend/.env
-# Edit .env: add ANTHROPIC_API_KEY, DBT_CLOUD_API_TOKEN, SNOWFLAKE_* vars
-
-# Launch everything
-docker-compose up -d
-
-# Open dashboard
-open http://localhost:3000
-# API docs
-open http://localhost:8000/docs
-```
-
----
-
-## Dashboard Features
-
-### Overview
-- Pipeline health KPIs (success rate, active anomalies, daily cost)
-- 7-day run history chart
-- Recent anomalies and AI insights
-
-### dbt Monitoring
-- Real-time run status and history
-- Test failure log with Claude root cause analysis
-- One-click "Analyze with AI" for any failure
-
-### Snowflake Intelligence
-- Warehouse cost trend chart (daily credits)
-- Slow query table with latency and cost
-- "Analyze with AI" → instant optimization suggestions
-
-### Anomaly Management
-- Filter by severity (P1/P2/P3), type, and status
-- Resolve anomalies with one click
-- Auto-routing to Slack for P1/P2
-
-### AI Insights
-- Ongoing recommendations from Claude
-- Query optimization opportunities
-- Cost reduction suggestions
-- dbt test generation for uncovered models
-
----
-
-## API Reference
-
-45+ endpoints. Full documentation at `/docs` (interactive Swagger UI).
-
-Key endpoints:
-```bash
-GET  /api/dashboard/overview         # KPI summary
-GET  /api/dbt/runs                   # Recent dbt runs
-POST /api/dbt/analyze/{run_id}       # AI analysis of a run
-GET  /api/snowflake/slow-queries     # Queries > 5s
-POST /api/snowflake/analyze-query    # AI query optimization
-GET  /api/anomalies                  # Active anomalies
-POST /api/anomalies/{id}/resolve     # Resolve anomaly
-GET  /api/insights                   # AI recommendations
-GET  /metrics                        # Prometheus metrics
-```
-
----
-
-
----
-
 ## Related Portfolio Systems
 
 - [Real-Time Fintech Data Platform](https://github.com/Snehabankapalli/real-time-fintech-pipeline-kafka-spark-snowflake) — the streaming platform this tool monitors
 - [Modern Data Platform Migration](https://github.com/Snehabankapalli/modern-data-platform-migration) — batch platform this tool monitors
-- [HIPAA-Compliant Data Lake](https://github.com/Snehabankapalli/hipaa-data-lake-aws) — regulated healthcare platform this tool monitors
+- [Healthcare Data Lake](https://github.com/Snehabankapalli/hipaa-data-lake-aws) — regulated healthcare platform this tool monitors
 - [GenAI Data Engineering Portfolio](https://github.com/Snehabankapalli/genai-de-portfolio) — AI tooling that extends this observability platform
 
 ## Contributing

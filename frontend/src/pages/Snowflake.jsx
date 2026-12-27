@@ -39,7 +39,8 @@ function QueryAnalysisModal({ query, onClose }) {
     mutate({
       query_text:        query.query_text,
       warehouse:         query.warehouse_name,
-      execution_time_ms: query.execution_time_ms,
+      duration_ms: query.execution_time_ms,
+      bytes_scanned: query.bytes_scanned,
     })
   })
 

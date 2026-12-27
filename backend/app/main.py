@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
 from app.api.routes import router
-from app.core.config import get_settings
+from app.core.config import settings
 from app.core.database import create_tables
 
 structlog.configure(
@@ -26,7 +26,6 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown lifecycle."""
-    settings = get_settings()
     logger.info("Starting DE Observability Platform v1.0.0")
     logger.info("Debug mode: %s", settings.DEBUG)
     create_tables()
@@ -36,7 +35,6 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    settings = get_settings()
 
     app = FastAPI(
         title="Data Engineering Observability Platform",

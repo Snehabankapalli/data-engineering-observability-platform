@@ -88,7 +88,7 @@ class SnowflakeService:
             cursor = conn.cursor(snowflake.connector.DictCursor)
             cursor.execute(query, params)
             rows = cursor.fetchall()
-            return [dict(row) for row in rows]
+            return [{key.lower(): value for key, value in row.items()} for row in rows]
         finally:
             conn.close()
 
